@@ -1,0 +1,1 @@
+[Local resources](https://github.com/moulos-lab/edimo/wiki/Local-resources)
