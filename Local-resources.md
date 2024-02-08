@@ -34,7 +34,7 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz.tbi
 ```
 
-2. Download for hg38
+3. Download for hg38
 
 ```
 cd $HOME/genomes/hg38/dbsnp
@@ -42,6 +42,16 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz.tbi
 ```
 
+4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`.
+
+```
+cd $HOME/genomes/hg19/dbsnp
+pigz -d GCF_000001405.25.gz
+perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
+  --map ../../../tools/edimo/scripts/refseq2ucsc_chrs.txt \
+  --dbsnp GCF_000001405.25 \
+  --output dbSNP155.vcf
+```
 
 ## dbNSFP
 
