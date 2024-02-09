@@ -41,9 +41,9 @@ samtools faidx hs37d5.fa
 cd $HOME/genomes/hg38/fasta
 wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
-mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38.fa
+mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38_no_alt.fa
 # Need to change chr names.....
-samtools faidx hg38.fa
+samtools faidx hg38_no_alt.fa
 ```
 
 ## dbSNP
