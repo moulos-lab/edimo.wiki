@@ -15,6 +15,31 @@ mkdir -p genomes/hg19 genomes/hg38 tools
 
 ## Annotation databases
 
+## FASTA genome files
+
+Various annotation tools use the human reference genome for several purposes. For example, the dbSNP files described below, need to be reheaded as the VCF header does not contain contigs causing downstream errors.
+
+1. Create the directory structure for reference genomes
+
+```
+mkdir -p $HOME/genomes/hg19/fasta
+mkdir -p $HOME/genomes/hg38/fasta
+```
+
+2. Download for hg19
+
+```
+cd $HOME/genomes/hg19/fasta
+wget ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
+```
+
+3. Download for hg38
+
+```
+cd $HOME/genomes/hg38/fasta
+wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
+```
+
 ## dbSNP
 
 dbSNP is the main variant annotation resource as it matches VCF entries with known variants. While older versions of dbSNP had chromosome naming in accordance with what most tools expect (e.g. chromosome 1 as `chr1` or `1`), the latest versions of dbSNP (153 and forward) contain NCBI RefSeq entries as names. Therefore, some preprocessing is required to map RefSeq entries to canonical chromosome names. The current version is 155.
@@ -42,15 +67,18 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz.tbi
 ```
 
-4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`.
+4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`. Then the corrected file need to be sorted with `bcftools`, compressed with `bgzip` and indexed with `tabix`.
 
 ```
 cd $HOME/genomes/hg19/dbsnp
 pigz -d GCF_000001405.25.gz
+
 perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
   --map ../../../tools/edimo/scripts/refseq2ucsc_chrs.txt \
   --dbsnp GCF_000001405.25 \
-  --output dbSNP155.vcf
+  --output dbSNP155_unsorted.vcf
+
+bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -o u
 ```
 
 ## dbNSFP
