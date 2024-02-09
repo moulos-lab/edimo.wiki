@@ -42,7 +42,6 @@ cd $HOME/genomes/hg38/fasta
 wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38_no_alt.fa
-# Need to change chr names.....
 samtools faidx hg38_no_alt.fa
 ```
 
@@ -82,8 +81,9 @@ pigz -d GCF_000001405.25.gz
 perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
   --map ../../../tools/edimo/scripts/refseq2ucsc_chrs.txt \
   --dbsnp GCF_000001405.25 \
-  --output dbSNP155_unsorted.vcf
+  --output dbSNP155_unsorted_unheaded.vcf
 
+bcftools reheader --fai ../fasta/hs37d5.fa.fai dbSNP155_unsorted_unheaded.vcf > dbSNP155_unsorted.vcf
 bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -o u
 ```
 
