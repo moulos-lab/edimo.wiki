@@ -26,11 +26,13 @@ mkdir -p $HOME/genomes/hg19/fasta
 mkdir -p $HOME/genomes/hg38/fasta
 ```
 
-2. Download for hg19
+2. Download and index for hg19
 
 ```
 cd $HOME/genomes/hg19/fasta
 wget ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
+pigz -d hs37d5.fa.gz
+samtools faidx hs37d5.fa
 ```
 
 3. Download for hg38
@@ -38,6 +40,10 @@ wget ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_ref
 ```
 cd $HOME/genomes/hg38/fasta
 wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
+pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
+mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38.fa
+# Need to change chr names.....
+samtools faidx hg38.fa
 ```
 
 ## dbSNP
