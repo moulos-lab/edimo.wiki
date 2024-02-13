@@ -43,6 +43,7 @@ wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRC
 pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38_no_alt.fa
 samtools faidx hg38_no_alt.fa
+grep -vP 'chrUn|random|KI|EBV' hg38_no_alt.fa.fai | sed 's/chr//g' > hg38_no_alt_ens.fa.fai
 ```
 
 ## dbSNP
@@ -74,18 +75,46 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz.tbi
 
 4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`. Then the corrected file need to be sorted with `bcftools`, compressed with `bgzip` and indexed with `tabix`.
 
+For hg19:
+
 ```
 cd $HOME/genomes/hg19/dbsnp
 pigz -d GCF_000001405.25.gz
 
 perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
-  --map ../../../tools/edimo/scripts/refseq2ucsc_chrs.txt \
+  --map ../../../tools/edimo/scripts/refseq2ucsc_chrs_hg19.txt \
   --dbsnp GCF_000001405.25 \
   --output dbSNP155_unsorted_unheaded.vcf
 
-bcftools reheader --fai ../fasta/hs37d5.fa.fai dbSNP155_unsorted_unheaded.vcf > dbSNP155_unsorted.vcf
-bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -o u
+bcftools reheader --fai ../fasta/hs37d5.fa.fai dbSNP155_unsorted_unheaded.vcf \
+  > dbSNP155_unsorted.vcf
+bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -O u
+bgzip dbSNP155.vcf
+tabix dbSNP155.vcf.gz
+
+rm GCF_000001405.25*
 ```
+
+For hg38:
+
+```
+cd $HOME/genomes/hg19/dbsnp
+pigz -d GCF_000001405.40.gz
+
+perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
+  --map ../../../tools/edimo/scripts/refseq2ucsc_chrs_hg38.txt \
+  --dbsnp GCF_000001405.40 \
+  --output dbSNP155_unsorted_unheaded.vcf
+
+bcftools reheader --fai ../fasta/hg38_no_alt_ens.fa.fai \
+  dbSNP155_unsorted_unheaded.vcf > dbSNP155_unsorted.vcf
+bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -O u
+bgzip dbSNP155.vcf
+tabix dbSNP155.vcf.gz
+
+rm GCF_000001405.25*
+```
+
 
 ## dbNSFP
 
