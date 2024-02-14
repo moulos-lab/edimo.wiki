@@ -62,7 +62,6 @@ mkdir -p $HOME/genomes/hg38/dbsnp
 ```
 cd $HOME/genomes/hg19/dbsnp
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz
-wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz.tbi
 ```
 
 3. Download for hg38
@@ -70,7 +69,6 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz.tbi
 ```
 cd $HOME/genomes/hg38/dbsnp
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
-wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz.tbi
 ```
 
 4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`. Then the corrected file need to be sorted with `bcftools`, compressed with `bgzip` and indexed with `tabix`.
@@ -93,6 +91,7 @@ bgzip dbSNP155.vcf
 tabix dbSNP155.vcf.gz
 
 rm GCF_000001405.25*
+rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 ```
 
 For hg38:
@@ -113,6 +112,7 @@ bgzip dbSNP155.vcf
 tabix dbSNP155.vcf.gz
 
 rm GCF_000001405.25*
+rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 ```
 
 
