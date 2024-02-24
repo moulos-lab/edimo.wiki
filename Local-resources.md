@@ -118,5 +118,40 @@ rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 
 ## dbNSFP
 
+dbNSFP is a database developed for functional prediction and annotation of all potential non-synonymous single-nucleotide variants (nsSNVs) in the human genome. It comprises a main annotation resource for clinical genomics experiments. The latest versions contain coordinates for both hg19 and hg38 so we retrieve only one version.
+
+1. Create the directory structure for dbSNP
+
+```
+mkdir -p $HOME/genomes/hg38/dbnsfp
+```
+
+2. Download for hg38
+
+```
+cd $HOME/genomes/hg38/dbnsfp
+wget https://dbnsfp.s3.amazonaws.com/dbNSFP4.6a.zip
+```
+
+3. Unzip the contents of the archive. These contain the dbNSFP files per chromosome, dbNSFP gene, README files and a querying utility.
+
+```
+
+```
+
+4. Concatenate and index dbNFSP file
+
+```
+zcat dbNSFP4.3c_variant.chr1.gz | head -1 > dbNSFP_4.3c.txt
+
+for CHR in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 X Y M
+do
+    echo "Attaching $CHR"
+    #zcat dbNSFP4.3c_variant.chr$CHR.gz | awk '(NR > 1) {print "chr"$0}' >> dbNSFP_4.3c.txt
+    zcat dbNSFP4.3c_variant.chr$CHR.gz >> dbNSFP_4.3c_o.txt
+done
+
+tabix -s 1 -b 2 -e 2 dbNSFP_4.3c.txt.gz
+```
 
 ## gnomAD
