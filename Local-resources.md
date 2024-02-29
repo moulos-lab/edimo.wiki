@@ -120,7 +120,7 @@ rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 
 dbNSFP is a database developed for functional prediction and annotation of all potential non-synonymous single-nucleotide variants (nsSNVs) in the human genome. It comprises a main annotation resource for clinical genomics experiments. The latest versions contain coordinates for both hg19 and hg38 so we retrieve only one version.
 
-1. Create the directory structure for dbSNP
+1. Create the directory structure for dbNSFP
 
 ```
 mkdir -p $HOME/genomes/hg38/dbnsfp
@@ -129,6 +129,7 @@ mkdir -p $HOME/genomes/hg38/dbnsfp
 2. Download for hg38
 
 ```
+DBNSFP_VER="4.6a"
 cd $HOME/genomes/hg38/dbnsfp
 wget https://dbnsfp.s3.amazonaws.com/dbNSFP4.6a.zip
 ```
@@ -136,22 +137,58 @@ wget https://dbnsfp.s3.amazonaws.com/dbNSFP4.6a.zip
 3. Unzip the contents of the archive. These contain the dbNSFP files per chromosome, dbNSFP gene, README files and a querying utility.
 
 ```
-
+unzip dbNSFP4.6a.zip
 ```
 
-4. Concatenate and index dbNFSP file
+4. Concatenate and index a single dbNFSP file
+
+You may want to put the following in a small shell script as it will take some time to complete.
 
 ```
-zcat dbNSFP4.3c_variant.chr1.gz | head -1 > dbNSFP_4.3c.txt
+zcat dbNSFP4.6a_variant.chr1.gz | head -1 > dbNSFP_4.6a.txt
 
 for CHR in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 X Y M
 do
     echo "Attaching $CHR"
-    #zcat dbNSFP4.3c_variant.chr$CHR.gz | awk '(NR > 1) {print "chr"$0}' >> dbNSFP_4.3c.txt
-    zcat dbNSFP4.3c_variant.chr$CHR.gz >> dbNSFP_4.3c_o.txt
+    zcat dbNSFP4.6a_variant.chr$CHR.gz | awk '(NR > 1) {print $0}' >> dbNSFP_4.6a.txt
 done
 
-tabix -s 1 -b 2 -e 2 dbNSFP_4.3c.txt.gz
+bgzip dbNSFP_4.6a.txt
+tabix -s 1 -b 2 -e 2 dbNSFP_4.6a.txt.gz
+
+rm dbNSFP4.6a_variant.chr*.gz
+rm *.txt try* search*
 ```
 
 ## gnomAD
+
+The [Genome Aggregation Database](https://gnomad.broadinstitute.org) (gnomAD) is a resource developed by an international coalition of investigators, with the goal of aggregating and harmonizing both exome and genome sequencing data from a wide variety of large-scale sequencing projects, and making summary data available for the wider scientific community. We make use of gnomAD to enrich variant findings with frequencies of the output alleles from gnomAD populations to determine the significance of the findings based in their occurence. After version 3, gnomAD offers VCF files only for hg38. Therefore we will have to manually lift over using appropriate tools. Finally, gnomAD has exome and genome datasets. We retrieve and process both.
+
+1. Create the directory structure for gnomAD
+
+```
+mkdir -p $HOME/genomes/hg19/gnomad
+mkdir -p $HOME/genomes/hg38/gnomad
+```
+
+2. Download for hg38 first because of liftover
+
+You may want to put the following in a small shell script as it will take some time to complete.
+
+```
+cd $HOME/genomes/hg38/gnomad
+
+for CHR in {1..22} X Y
+do
+  wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{$CHR}.vcf.bgz
+  wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{$CHR}.vcf.bgz.tbi
+done
+
+```
+
+3. Download for hg38
+
+```
+cd $HOME/genomes/hg38/dbsnp
+wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
+```
