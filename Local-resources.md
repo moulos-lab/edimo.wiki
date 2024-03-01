@@ -173,17 +173,19 @@ mkdir -p $HOME/genomes/hg38/gnomad
 
 2. Download for hg38 first because of liftover
 
-You may want to put the following in a small shell script as it will take some time to complete.
+You may want to run the following using `nohup` as it will get some time to complete.
 
 ```
 cd $HOME/genomes/hg38/gnomad
 
-for CHR in {1..22} X Y
-do
-  wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{$CHR}.vcf.bgz
-  wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{$CHR}.vcf.bgz.tbi
-done
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{1..22}.vcf.bgz &
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrX.vcf.bgz &
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrY.vcf.bgz &
 
+# The indexes are smaller, can be done interactively
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{1..22}.vcf.bgz.tbi
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrX.vcf.bgz.tbi
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrY.vcf.bgz.tbi
 ```
 
 3. Download for hg38
