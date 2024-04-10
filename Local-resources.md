@@ -3,9 +3,8 @@
 This guide describes the steps required to download the local annotation resources for the EDIMO platform.
 
 The local resources are:
-* tools
-* annotation databases
-* genome versions
+* Software tools used in the pipelines
+* Annotation resources for two human genome versions
 
 ```
 HOME=/media/raid/resources/edimo
@@ -13,9 +12,97 @@ mkdir -p $HOME && cd $HOME
 mkdir -p genomes/hg19 genomes/hg38 tools
 ```
 
+## Software tools
+
+Most tools are archived for backwards compatibility, apart from EDIMO library which is work in progress.
+
+### EDIMO library
+
+We have developed a local library for various purposes of the EDIMO platform. It is hosted on GitHub. It should be the first tool to be installed.
+
+```
+mkdir $HOME/tools && cd $HOME/tools
+git clone https://github.com/moulos-lab/edimo.git
+```
+
+### External libraries
+
+**samtools**
+
+```
+VERSION=1.19.2
+
+cd $HOME/tools
+wget https://github.com/samtools/samtools/releases/download/$VERSION/samtools-$VERSION.tar.bz2
+tar -xvf samtools-$VERSION.tar.bz2
+rm samtools-$VERSION.tar.bz2
+cd samtools-$VERSION
+./configure && make
+cd ..
+```
+
+**htslib**
+
+```
+VERSION=1.19.1
+
+cd $HOME/tools
+wget https://github.com/samtools/htslib/releases/download/$VERSION/htslib-$VERSION.tar.bz2
+tar -xvf htslib-$VERSION.tar.bz2
+rm htslib-$VERSION.tar.bz2
+cd htslib-$VERSION
+./configure && make
+cd ..
+```
+
+**bcftools**
+
+```
+VERSION=1.19
+
+cd $HOME/tools
+wget https://github.com/samtools/bcftools/releases/download/$VERSION/bcftools-$VERSION.tar.bz2
+tar -xvf bcftools-$VERSION.tar.bz2
+rm bcftools-$VERSION.tar.bz2
+cd bcftools-$VERSION
+./configure && make
+cd ..
+```
+
+**[Picard tools](https://broadinstitute.github.io/picard/)**
+
+Broad Institute [Picard] tools.
+
+```
+sudo apt install openjdk-17-jdk
+
+VERSION=3.1.1
+
+cd $HOME/tools
+mkdir picard-$VERSION && cd picard-$VERSION
+wget "https://github.com/broadinstitute/picard/releases/download/"$VERSION"/picard.jar"
+chmod +x picard.jar
+cd ../../
+```
+
+**UCSC Kent tools**
+
+```
+VERSION=1.0.0
+
+cd $HOME/tools
+mkdir kent-$VERSION && cd kent-$VERSION
+rsync -aP hgdownload.soe.ucsc.edu::genome/admin/exe/linux.x86_64/ ./
+cd ../../
+```
+
+### R and Bioconductor packages
+
+R packages and also packages for APIs
+
 ## Annotation databases
 
-## FASTA genome files
+### FASTA genome files
 
 Various annotation tools use the human reference genome for several purposes. For example, the dbSNP files described below, need to be reheaded as the VCF header does not contain contigs causing downstream errors.
 
@@ -33,6 +120,7 @@ cd $HOME/genomes/hg19/fasta
 wget ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
 pigz -d hs37d5.fa.gz
 samtools faidx hs37d5.fa
+java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hg38_no_alt.fa -O hg38_no_alt.fa.dict
 ```
 
 3. Download for hg38
@@ -44,9 +132,10 @@ pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38_no_alt.fa
 samtools faidx hg38_no_alt.fa
 grep -vP 'chrUn|random|KI|EBV' hg38_no_alt.fa.fai | sed 's/chr//g' > hg38_no_alt_ens.fa.fai
+java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hs37d5.fa -O hs37d5.fa.dict
 ```
 
-## dbSNP
+### dbSNP
 
 dbSNP is the main variant annotation resource as it matches VCF entries with known variants. While older versions of dbSNP had chromosome naming in accordance with what most tools expect (e.g. chromosome 1 as `chr1` or `1`), the latest versions of dbSNP (153 and forward) contain NCBI RefSeq entries as names. Therefore, some preprocessing is required to map RefSeq entries to canonical chromosome names. The current version is 155.
 
@@ -116,7 +205,7 @@ rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 ```
 
 
-## dbNSFP
+### dbNSFP
 
 dbNSFP is a database developed for functional prediction and annotation of all potential non-synonymous single-nucleotide variants (nsSNVs) in the human genome. It comprises a main annotation resource for clinical genomics experiments. The latest versions contain coordinates for both hg19 and hg38 so we retrieve only one version.
 
@@ -160,9 +249,11 @@ rm dbNSFP4.6a_variant.chr*.gz
 rm *.txt try* search*
 ```
 
-## gnomAD
+### gnomAD
 
 The [Genome Aggregation Database](https://gnomad.broadinstitute.org) (gnomAD) is a resource developed by an international coalition of investigators, with the goal of aggregating and harmonizing both exome and genome sequencing data from a wide variety of large-scale sequencing projects, and making summary data available for the wider scientific community. We make use of gnomAD to enrich variant findings with frequencies of the output alleles from gnomAD populations to determine the significance of the findings based in their occurence. After version 3, gnomAD offers VCF files only for hg38. Therefore we will have to manually lift over using appropriate tools. Finally, gnomAD has exome and genome datasets. We retrieve and process both.
+
+#### Exomes
 
 1. Create the directory structure for gnomAD
 
@@ -188,9 +279,123 @@ wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exom
 wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrY.vcf.bgz.tbi
 ```
 
-3. Download for hg38
+3. Concatenation of individual chromosome VCFs
+
+In preparation for chromosome renaming to `1..22 X Y` and liftover to hg19, we concatenate the chromosome VCFs in proper sort order so we don't have to resort later. The following may be run with nohup as it will take some time to complete. The sort order (arithmetical or lexical) is determined by the VCF header (`bcftools view -h gnomad.exomes.v4.0.sites.chr1.vcf.bgz`). In this case it is arithmetical.
+
 
 ```
-cd $HOME/genomes/hg38/dbsnp
-wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
+# ~13h
+nohup bcftools concat -o gnomad.exomes.v4.0.sites.vcf.bgz gnomad.exomes.v4.0.sites.chr{1..22}.vcf.bgz gnomad.exomes.v4.0.sites.chrX.vcf.bgz gnomad.exomes.v4.0.sites.chrY.vcf.bgz &
+
+tabix gnomad.exomes.v4.0.sites.vcf.bgz
+
+rm gnomad.exomes.v4.0.sites.chr{1..22}.vcf.bgz* gnomad.exomes.v4.0.sites.chrX.vcf.bgz* gnomad.exomes.v4.0.sites.chrY.vcf.bgz*
+```
+
+4. Chromosome renaming
+
+```
+# Prepare the map file
+bcftools index -s gnomad.exomes.v4.0.sites.vcf.bgz.tbi | cut -f1 > old.txt
+cat old.txt | sed s/chr//g > new.txt
+paste -d' ' old.txt new.txt > chr_rename.map
+rm old.txt new.txt
+
+# Do the renaming
+nohup bcftools annotate --rename-chrs chr_rename.map gnomad.exomes.v4.0.sites.vcf.bgz -Oz -o gnomad.exomes.v4.0.vcf.bgz &
+# When it finishes
+tabix gnomad.exomes.v4.0.vcf.bgz
+
+rm nohup.out
+```
+
+5. Liftover to hg19
+
+```
+# Download and rename chromosomes in chain file
+wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz
+zcat hg38ToHg19.over.chain.gz | sed s/chr//g | gzip > hg38ToHg19.over.renamed.chain.gz
+
+# ~ 2 days...
+nohup java -jar -Xmx16348M $HOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.exomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.exomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_exomes.vcf --WARN_ON_MISSING_CONTIG > liftover_exomes_YYYY-MM-DD.log &
+```
+
+6. Indexing and ready for use with annotation tools
+
+```
+nohup bgzip gnomad.exomes.v4.0.vcf &
+# When it finishes
+mv gnomad.exomes.v4.0.vcf.gz gnomad.exomes.v4.0.vcf.bgz
+tabix gnomad.exomes.v4.0.vcf.bgz
+
+rm nohup.out
+```
+
+#### Genomes
+
+1. Download for hg38 first because of liftover
+
+You may want to run the following using `nohup` as it will get some time to complete.
+
+```
+cd $HOME/genomes/hg38/gnomad
+
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chr{1..22}.vcf.bgz &
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chrX.vcf.bgz &
+nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chrY.vcf.bgz &
+
+# The indexes are smaller, can be done interactively
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chr{1..22}.vcf.bgz.tbi
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chrX.vcf.bgz.tbi
+wget https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chrY.vcf.bgz.tbi
+```
+
+3. Concatenation of individual chromosome VCFs
+
+In preparation for chromosome renaming to `1..22 X Y` and liftover to hg19, we concatenate the chromosome VCFs in proper sort order so we don't have to resort later. The following may be run with nohup as it will take some time to complete. The sort order (arithmetical or lexical) is determined by the VCF header (`bcftools view -h gnomad.genomes.v4.0.sites.chr1.vcf.bgz`). In this case it is arithmetical.
+
+
+```
+# ~42h
+nohup bcftools concat -o gnomad.genomes.v4.0.sites.vcf.bgz gnomad.genomes.v4.0.sites.chr{1..22}.vcf.bgz gnomad.genomes.v4.0.sites.chrX.vcf.bgz gnomad.genomes.v4.0.sites.chrY.vcf.bgz &
+
+nohup tabix gnomad.genomes.v4.0.sites.vcf.bgz &
+
+rm gnomad.genomes.v4.0.sites.chr{1..22}.vcf.bgz* gnomad.genomes.v4.0.sites.chrX.vcf.bgz* gnomad.genomes.v4.0.sites.chrY.vcf.bgz*
+rm nohup out
+```
+
+4. Chromosome renaming
+
+```
+# We have the map file from the exomes - just do the renaming ~2d
+nohup bcftools annotate --rename-chrs chr_rename.map gnomad.genomes.v4.0.sites.vcf.bgz -Oz -o gnomad.genomes.v4.0.vcf.bgz &
+
+# When it finishes
+nohup tabix gnomad.genomes.v4.0.vcf.bgz &
+
+rm nohup.out
+```
+
+5. Liftover to hg19
+
+```
+# The process requires a lot of temporary space - we create a new temp dir
+sudo mkdir /media/raid/tmp
+sudo chmod 777 /media/raid/tmp
+
+# ~42h
+nohup java -jar -Xmx65536M $HOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.genomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.genomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_genomes.vcf --TMP_DIR /media/raid/tmp --WARN_ON_MISSING_CONTIG > liftover_genomes_YYYY-MM-DD.log &
+```
+
+6. Indexing and ready for use with annotation tools
+
+```
+nohup bgzip gnomad.genomes.v4.0.vcf &
+# When it finishes
+mv gnomad.genomes.v4.0.vcf.gz gnomad.genomes.v4.0.vcf.bgz
+tabix gnomad.genomes.v4.0.vcf.bgz
+
+rm nohup.out
 ```
