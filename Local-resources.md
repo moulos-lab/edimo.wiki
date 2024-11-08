@@ -16,6 +16,12 @@ mkdir -p genomes/hg19 genomes/hg38 tools
 
 Most tools are archived for backwards compatibility, apart from EDIMO library which is work in progress.
 
+### System packages
+
+```
+sudo apt install openjdk-21-jdk
+```
+
 ### EDIMO library
 
 We have developed a local library for various purposes of the EDIMO platform. It is hosted on GitHub. It should be the first tool to be installed.
@@ -93,6 +99,26 @@ VERSION=1.0.0
 cd $HOME/tools
 mkdir kent-$VERSION && cd kent-$VERSION
 rsync -aP hgdownload.soe.ucsc.edu::genome/admin/exe/linux.x86_64/ ./
+cd ../../
+```
+
+** SnpEff and SnpSift **
+
+```
+VERSION=5.2c
+
+cd $HOME/tools
+wget https://snpeff.blob.core.windows.net/versions/snpEff_latest_core.zip
+unzip snpEff_latest_core.zip
+mv snpEff snpeff-$VERSION
+rm snpEff_latest_core.zip
+cd snpeff-$VERSION
+chmod +x snpEff.jar SnpSift.jar
+
+# Setup SnpSift databases for hg19 and hg38
+java -jar snpEff.jar download GRCh37.p13
+java -jar snpEff.jar download GRCh38.mane.1.2.refseq
+
 cd ../../
 ```
 
