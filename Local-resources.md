@@ -7,8 +7,8 @@ The local resources are:
 * Annotation resources for two human genome versions
 
 ```
-HOME=/media/raid/resources/edimo
-mkdir -p $HOME && cd $HOME
+RESHOME=/media/raid/resources/edimo
+mkdir -p $RESHOME && cd $RESHOME
 mkdir -p genomes/hg19 genomes/hg38 tools
 ```
 
@@ -27,7 +27,7 @@ sudo apt install openjdk-21-jdk
 We have developed a local library for various purposes of the EDIMO platform. It is hosted on GitHub. It should be the first tool to be installed.
 
 ```
-mkdir $HOME/tools && cd $HOME/tools
+mkdir $RESHOME/tools && cd $RESHOME/tools
 git clone https://github.com/moulos-lab/edimo.git
 ```
 
@@ -38,7 +38,7 @@ git clone https://github.com/moulos-lab/edimo.git
 ```
 VERSION=1.19.2
 
-cd $HOME/tools
+cd $RESHOME/tools
 wget https://github.com/samtools/samtools/releases/download/$VERSION/samtools-$VERSION.tar.bz2
 tar -xvf samtools-$VERSION.tar.bz2
 rm samtools-$VERSION.tar.bz2
@@ -52,7 +52,7 @@ cd ..
 ```
 VERSION=1.19.1
 
-cd $HOME/tools
+cd $RESHOME/tools
 wget https://github.com/samtools/htslib/releases/download/$VERSION/htslib-$VERSION.tar.bz2
 tar -xvf htslib-$VERSION.tar.bz2
 rm htslib-$VERSION.tar.bz2
@@ -66,7 +66,7 @@ cd ..
 ```
 VERSION=1.19
 
-cd $HOME/tools
+cd $RESHOME/tools
 wget https://github.com/samtools/bcftools/releases/download/$VERSION/bcftools-$VERSION.tar.bz2
 tar -xvf bcftools-$VERSION.tar.bz2
 rm bcftools-$VERSION.tar.bz2
@@ -84,7 +84,7 @@ sudo apt install openjdk-17-jdk
 
 VERSION=3.1.1
 
-cd $HOME/tools
+cd $RESHOME/tools
 mkdir picard-$VERSION && cd picard-$VERSION
 wget "https://github.com/broadinstitute/picard/releases/download/"$VERSION"/picard.jar"
 chmod +x picard.jar
@@ -96,7 +96,7 @@ cd ../../
 ```
 VERSION=1.0.0
 
-cd $HOME/tools
+cd $RESHOME/tools
 mkdir kent-$VERSION && cd kent-$VERSION
 rsync -aP hgdownload.soe.ucsc.edu::genome/admin/exe/linux.x86_64/ ./
 cd ../../
@@ -107,7 +107,7 @@ cd ../../
 ```
 VERSION=5.2c
 
-cd $HOME/tools
+cd $RESHOME/tools
 wget https://snpeff.blob.core.windows.net/versions/snpEff_latest_core.zip
 unzip snpEff_latest_core.zip
 mv snpEff snpeff-$VERSION
@@ -135,30 +135,62 @@ Various annotation tools use the human reference genome for several purposes. Fo
 1. Create the directory structure for reference genomes
 
 ```
-mkdir -p $HOME/genomes/hg19/fasta
-mkdir -p $HOME/genomes/hg38/fasta
+mkdir -p $RESHOME/genomes/hg19/fasta
+mkdir -p $RESHOME/genomes/hg38/fasta
 ```
 
 2. Download and index for hg19
 
 ```
-cd $HOME/genomes/hg19/fasta
+cd $RESHOME/genomes/hg19/fasta
+
 wget ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
 pigz -d hs37d5.fa.gz
+
+# Create index and canonical map
 samtools faidx hs37d5.fa
-java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hg38_no_alt.fa -O hg38_no_alt.fa.dict
+grep -vP 'GL|NC|hs37d5' hs37d5.fa.fai > hs37d5_ensembl.fa.fai
+
+# Create a GATK dictionary
+java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hs37d5.fa -O hs37d5.fa.dict
 ```
 
 3. Download for hg38
 
 ```
-cd $HOME/genomes/hg38/fasta
+cd $RESHOME/genomes/hg38/fasta
+
 wget ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 pigz -d GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 mv GCA_000001405.15_GRCh38_no_alt_analysis_set.fna hg38_no_alt.fa
+
+# Create index and canonical map for both notations, chrZ and Z
 samtools faidx hg38_no_alt.fa
-grep -vP 'chrUn|random|KI|EBV' hg38_no_alt.fa.fai | sed 's/chr//g' > hg38_no_alt_ens.fa.fai
-java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hs37d5.fa -O hs37d5.fa.dict
+## The following cannot be coupled with R below as R changes the line lengths
+## causing problems in later sequence retrieval which uses the index...
+##grep -vP 'chrUn|random|KI|EBV' hg38_no_alt.fa.fai | sed 's/chrM/chrMT/g' | \
+##  sed 's/chr//g' > hg38_no_alt_ensembl.fa.fai
+# This OK as it operates on original
+grep -vP 'chrUn|random|KI|EBV' hg38_no_alt.fa.fai > hg38_no_alt_ucsc.fa.fai
+
+# Create a version with numerical chromosomes of hg38 to be used later
+# with bcftools as reference when required
+Rscript -e '
+  library(Biostrings)
+  dna <- readDNAStringSet("hg38_no_alt.fa")
+  dna <- dna[1:25]
+  S <- strsplit(names(dna)," ")
+  chrs <- sapply(S,function(x) x[1])
+  names(dna) <- gsub("chr","",chrs)
+  names(dna)[25] <- "MT"
+  writeXStringSet(dna,file="hg38_no_alt_ensembl.fa")
+'
+
+# We run faidx here AFTER R writing
+
+samtools faidx hg38_no_alt_ensembl.fa
+
+java -jar ../../../tools/picard-3.1.1/picard.jar CreateSequenceDictionary -R hg38_no_alt.fa -O hg38_no_alt.fa.dict
 ```
 
 ### dbSNP
@@ -168,21 +200,21 @@ dbSNP is the main variant annotation resource as it matches VCF entries with kno
 1. Create the directory structure for dbSNP
 
 ```
-mkdir -p $HOME/genomes/hg19/dbsnp
-mkdir -p $HOME/genomes/hg38/dbsnp
+mkdir -p $RESHOME/genomes/hg19/dbsnp
+mkdir -p $RESHOME/genomes/hg38/dbsnp
 ```
 
 2. Download for hg19
 
 ```
-cd $HOME/genomes/hg19/dbsnp
+cd $RESHOME/genomes/hg19/dbsnp
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.25.gz
 ```
 
 3. Download for hg38
 
 ```
-cd $HOME/genomes/hg38/dbsnp
+cd $RESHOME/genomes/hg38/dbsnp
 wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
 ```
 
@@ -191,7 +223,7 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
 For hg19:
 
 ```
-cd $HOME/genomes/hg19/dbsnp
+cd $RESHOME/genomes/hg19/dbsnp
 pigz -d GCF_000001405.25.gz
 
 perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
@@ -212,7 +244,7 @@ rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 For hg38:
 
 ```
-cd $HOME/genomes/hg19/dbsnp
+cd $RESHOME/genomes/hg19/dbsnp
 pigz -d GCF_000001405.40.gz
 
 perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
@@ -230,22 +262,22 @@ rm GCF_000001405.25*
 rm dbSNP155_unsorted_unheaded.vcf dbSNP155_unsorted.vcf
 ```
 
-
 ### dbNSFP
 
-dbNSFP is a database developed for functional prediction and annotation of all potential non-synonymous single-nucleotide variants (nsSNVs) in the human genome. It comprises a main annotation resource for clinical genomics experiments. The latest versions contain coordinates for both hg19 and hg38 so we retrieve only one version.
+dbNSFP is a database developed for functional prediction and annotation of all potential non-synonymous single-nucleotide variants (nsSNVs) in the human genome. It comprises a main annotation resource for clinical genomics experiments. The latest versions contain coordinates for both hg19 and hg38 so we retrieve only one version and then make necessary conversions for hg19.
 
 1. Create the directory structure for dbNSFP
 
 ```
-mkdir -p $HOME/genomes/hg38/dbnsfp
+mkdir -p $RESHOME/genomes/hg38/dbnsfp
+mkdir -p $RESHOME/genomes/hg19/dbnsfp
 ```
 
 2. Download for hg38
 
 ```
 DBNSFP_VER="4.6a"
-cd $HOME/genomes/hg38/dbnsfp
+cd $RESHOME/genomes/hg38/dbnsfp
 wget https://dbnsfp.s3.amazonaws.com/dbNSFP4.6a.zip
 ```
 
@@ -275,6 +307,20 @@ rm dbNSFP4.6a_variant.chr*.gz
 rm *.txt try* search*
 ```
 
+5. Process for hg19
+
+```
+cd $RESHOME/genomes/hg19/dbnsfp
+zcat $RESHOME/genomes/hg38/dbnsfp/dbNSFP_4.6a.txt.gz | \
+    $RESHOME/tools/edimo/scripts/dbNSFP_sort.pl 7 8 > \
+    dbNSFP_4.6a.txt
+bgzip dbNSFP_4.6a.txt
+tabix -s 1 -b 2 -e 2 -c . dbNSFP_4.6a.txt.gz
+```
+
+Note: the script `dbNSFP_sort.pl` by P. Cingolani requires a lot of RAM as the whole dbNSFP file is read into memory... Consider implementing [this](https://gist.github.com/sirselim/dcaad07523c90b46c1c0685efbc5d04e) solution in the future.
+
+
 ### gnomAD
 
 The [Genome Aggregation Database](https://gnomad.broadinstitute.org) (gnomAD) is a resource developed by an international coalition of investigators, with the goal of aggregating and harmonizing both exome and genome sequencing data from a wide variety of large-scale sequencing projects, and making summary data available for the wider scientific community. We make use of gnomAD to enrich variant findings with frequencies of the output alleles from gnomAD populations to determine the significance of the findings based in their occurence. After version 3, gnomAD offers VCF files only for hg38. Therefore we will have to manually lift over using appropriate tools. Finally, gnomAD has exome and genome datasets. We retrieve and process both.
@@ -284,8 +330,8 @@ The [Genome Aggregation Database](https://gnomad.broadinstitute.org) (gnomAD) is
 1. Create the directory structure for gnomAD
 
 ```
-mkdir -p $HOME/genomes/hg19/gnomad
-mkdir -p $HOME/genomes/hg38/gnomad
+mkdir -p $RESHOME/genomes/hg19/gnomad
+mkdir -p $RESHOME/genomes/hg38/gnomad
 ```
 
 2. Download for hg38 first because of liftover
@@ -293,7 +339,7 @@ mkdir -p $HOME/genomes/hg38/gnomad
 You may want to run the following using `nohup` as it will get some time to complete.
 
 ```
-cd $HOME/genomes/hg38/gnomad
+cd $RESHOME/genomes/hg38/gnomad
 
 nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chr{1..22}.vcf.bgz &
 nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/exomes/gnomad.exomes.v4.0.sites.chrX.vcf.bgz &
@@ -344,7 +390,7 @@ wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.ch
 zcat hg38ToHg19.over.chain.gz | sed s/chr//g | gzip > hg38ToHg19.over.renamed.chain.gz
 
 # ~ 2 days...
-nohup java -jar -Xmx16348M $HOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.exomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.exomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_exomes.vcf --WARN_ON_MISSING_CONTIG > liftover_exomes_YYYY-MM-DD.log &
+nohup java -jar -Xmx16348M $RESHOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.exomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.exomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_exomes.vcf --WARN_ON_MISSING_CONTIG > liftover_exomes_YYYY-MM-DD.log &
 ```
 
 6. Indexing and ready for use with annotation tools
@@ -365,7 +411,7 @@ rm nohup.out
 You may want to run the following using `nohup` as it will get some time to complete.
 
 ```
-cd $HOME/genomes/hg38/gnomad
+cd $RESHOME/genomes/hg38/gnomad
 
 nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chr{1..22}.vcf.bgz &
 nohup wget -q https://storage.googleapis.com/gcp-public-data--gnomad/release/4.0/vcf/genomes/gnomad.genomes.v4.0.sites.chrX.vcf.bgz &
@@ -412,7 +458,7 @@ sudo mkdir /media/raid/tmp
 sudo chmod 777 /media/raid/tmp
 
 # ~42h
-nohup java -jar -Xmx65536M $HOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.genomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.genomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_genomes.vcf --TMP_DIR /media/raid/tmp --WARN_ON_MISSING_CONTIG > liftover_genomes_YYYY-MM-DD.log &
+nohup java -jar -Xmx65536M $RESHOME/tools/picard-3.1.1/picard.jar LiftoverVcf -C hg38ToHg19.over.renamed.chain.gz -I gnomad.genomes.v4.0.vcf.bgz -O ../../hg19/gnomad/gnomad.genomes.v4.0.vcf -R ../../hg19/fasta/hs37d5.fa --REJECT ../../hg19/gnomad/rejected_genomes.vcf --TMP_DIR /media/raid/tmp --WARN_ON_MISSING_CONTIG > liftover_genomes_YYYY-MM-DD.log &
 ```
 
 6. Indexing and ready for use with annotation tools
@@ -424,4 +470,61 @@ mv gnomad.genomes.v4.0.vcf.gz gnomad.genomes.v4.0.vcf.bgz
 tabix gnomad.genomes.v4.0.vcf.bgz
 
 rm nohup.out
+```
+
+### ClinVar
+
+ClinVar is a public archive curated associations between variants and disease stated. It is updated montlhy and exists for both genome versions.
+
+1. Create the directory structure for ClinVar
+
+```
+mkdir -p $RESHOME/genomes/hg19/clinvar
+mkdir -p $RESHOME/genomes/hg38/clinvar
+```
+
+2. Download for hg19
+
+```
+cd $RESHOME/genomes/hg19/clinvar
+wget https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh37/clinvar_20241201.vcf.gz
+wget https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh37/clinvar_20241201.vcf.gz.tbi
+```
+
+3. Download for hg38
+
+```
+cd $RESHOME/genomes/hg38/clinvar
+wget https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar_20241201.vcf.gz
+wget https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar_20241201.vcf.gz.tbi
+```
+
+No further processing is required for ClinVar
+
+### CiVIC
+
+While CiVIC offers a GraphQL API for data querying, it is not very handy. Even
+though CiVIC data are updated frequently, it seems easier to retrieve data
+monthly and have a local resource. We download only for hg19 as this is 
+available but it does not matter as we will later query based only on variant
+consequence.
+
+```
+mkdir -p $RESHOME/genomes/hg19/civic
+wget https://civicdb.org/downloads/01-Dec-2024/01-Dec-2024-GeneSummaries.tsv
+wget https://civicdb.org/downloads/01-Dec-2024/01-Dec-2024-VariantSummaries.tsv
+```
+
+No further processing is required for CiVIC.
+
+### Chromosome mapping files
+
+In our workflows, we adopt the numerical chromosome naming (NCBI/Ensembl style) that is 1, 2, ..., X, Y, MT without "chr" as a prefix. Therefore we will need to rename chromosomes in incoming VCFs if not conforming. We will need the `.fai` files and the `chr_rename.map` created while processing gnomAD.
+
+```
+mkdir -p $RESHOME/genomes/maps && cd $RESHOME/genomes/maps
+cp $RESHOME/genomes/hg19/fasta/hs37d5_ensembl.fa.fai ./
+cp $RESHOME/genomes/hg38/fasta/hg38_no_alt_ensembl.fa.fai ./
+cp $RESHOME/genomes/hg38/gnomad/chr_rename.map ./
+echo "chrM MT" >> chr_rename.map
 ```
