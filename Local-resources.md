@@ -102,7 +102,7 @@ rsync -aP hgdownload.soe.ucsc.edu::genome/admin/exe/linux.x86_64/ ./
 cd ../../
 ```
 
-** SnpEff and SnpSift **
+**SnpEff and SnpSift**
 
 ```
 VERSION=5.2c
@@ -252,7 +252,7 @@ perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
   --dbsnp GCF_000001405.40 \
   --output dbSNP155_unsorted_unheaded.vcf
 
-bcftools reheader --fai ../fasta/hg38_no_alt_ens.fa.fai \
+bcftools reheader --fai ../fasta/hg38_no_alt_ensembl.fa.fai \
   dbSNP155_unsorted_unheaded.vcf > dbSNP155_unsorted.vcf
 bcftools sort dbSNP155_unsorted.vcf -o dbSNP155.vcf -O u
 bgzip dbSNP155.vcf
