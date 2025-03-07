@@ -517,6 +517,122 @@ wget https://civicdb.org/downloads/01-Dec-2024/01-Dec-2024-VariantSummaries.tsv
 
 No further processing is required for CiVIC.
 
+### ALFA
+
+The ALFA (Allele Frequency Aggregator) database is an initiative by the NCBI that provides aggregated allele frequency data from multiple large-scale sequencing and genotyping projects. The goal of ALFA is to offer a harmonized view of allele frequencies across different populations. It is only available for hg38, so lift over to hg19 as well as chromosome renaming, splitting of multiallelic sites and calculation of the allele frequency `AF` from the `AC` and `AN` values is required.
+
+1. Create the directory structure for ALFA.
+
+```
+mkdir -p $RESHOME/genomes/hg38/alfa
+mkdir -p $RESHOME/genomes/hg19/alfa
+```
+
+2. Download for hg38.
+
+```
+cd $RESHOME/genomes/hg38/alfa
+wget https://ftp.ncbi.nih.gov/snp/population_frequency/latest_release/freq.vcf.gz
+```
+
+3. Chromosome renaming using the `replace_dbsnp_chrs.pl` script found in this repository under scripts, same as for dbSNP.
+
+```
+pigz -d freq.vcf.gz
+perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
+  --map ../../../tools/edimo/scripts/refseq2ucsc_chrs_hg38.txt \
+  --dbsnp freq.vcf \
+  --output alfa_unsorted_unheaded.vcf
+```
+
+4. Update the chromosome names in the header to `ensembl` format. Also, the population names need to be converted from the `SAMXXXXXXX` accession IDs as detailed [here](https://www.ncbi.nlm.nih.gov/snp/docs/gsr/data_inclusion/#population). They are provided in a `popnames.txt` in the order they appear in the `vcf` file. If the order is unknown, it can be found in the last line of the header by running `bcftools view -h freq.vcf.gz`. Split multiallelic sites using `bcftools norm`, and remove variants with no `REF` value. Sort and index the file.
+
+```
+bcftools reheader --fai ../fasta/hg38_no_alt_ensembl.fa.fai alfa_unsorted_unheaded.vcf -Ou | \
+bcftools reheader -s popnames.txt - -Ou | \
+bcftools norm -m - -c x --fasta-ref ../fasta/hg38_no_alt_ensembl.fa - -Ou | \
+bcftools sort - -Oz 9 -o alfa_nomultiallelic.vcf.gz
+tabix alfa_nomultiallelic.vcf.gz
+```
+
+5. Calculate `AF` as only the raw data are available in the `vcf`, compress and index the database.
+
+```
+Rscript -e {
+  library(VariantAnnotation)
+
+  # Input and output file paths
+  vcf_file <- "alfa_nomultiallelic.vcf.gz"
+  output_vcf <- "alfa.vcf"
+
+  # Open the VCF as a Tabix file to read in chunks
+  vcf_tabix <- TabixFile(vcf_file, yieldSize=100000)  # Read 1000 variants at a time
+
+  # Read and modify VCF header
+  vcf_header <- scanVcfHeader(vcf_file)
+  af_format <- DataFrame(Number="1", Type="Float", Description="Alternate Allele Frequency (AC/AN)")
+  geno(vcf_header)["AF",] <- af_format
+
+  # Open VCF file for writing
+  vcf_writer <- vcf_writer <- file(output_vcf, "wb")
+
+  # Iterate through the VCF in chunks
+  open(vcf_tabix)
+  while (length(vcf_chunk <- readVcf(vcf_tabix, genome="hg38"))) {
+
+    # Extract FORMAT fields
+    geno_data <- geno(vcf_chunk)
+
+    # Extract AC and AN, convert to numeric
+    ac_data <- geno_data$AC
+    an_data <- geno_data$AN
+
+    # Initialize an empty matrix to store AF values (same dimensions as AC and AN)
+    af_data <- matrix(NA, nrow = nrow(ac_data), ncol = ncol(ac_data))
+
+    # Compute AF per sample (AF = AC / AN), handling NA and AN=0 cases
+    for (i in 1:nrow(ac_data)) {
+      ac_variant <- as.numeric(ac_data[i, ])
+      an_variant <- as.numeric(an_data[i, ])
+
+      af_variant <- ifelse(an_variant > 0, ac_variant / an_variant, NA)
+      af_data[i, ] <- af_variant
+    }
+
+    # Add AF to FORMAT fields
+    geno_data$AF <- af_data
+    geno(vcf_chunk) <- geno_data
+    header(vcf_chunk) <- vcf_header  # Apply updated header
+    
+    # Write the modified block to the output VCF
+    writeVcf(vcf_chunk, vcf_writer)
+  }
+  close(vcf_tabix)
+  close(vcf_writer)
+
+  # Compress & Index Output
+  system(paste("bgzip", output_vcf))
+  system(paste("tabix -p vcf", output_vcf, ".gz"))
+}
+```
+
+6. Liftover to `hg19`.
+
+```
+# Download and rename chromosomes in chain file
+wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz
+zcat hg38ToHg19.over.chain.gz | sed s/chr//g | gzip > hg38ToHg19.over.renamed.chain.gz
+
+nohup java -jar -Xmx16348M $RESHOME/tools/picard-3.1.1/picard.jar LiftoverVcf \
+  -C hg38ToHg19.over.renamed.chain.gz \
+  -I alfa.vcf.gz \
+  -O ../../hg19/alfa/alfa.vcf.gz \
+  -R ../../hg19/fasta/hs37d5.fa \
+  --REJECT ../../hg19/alfa/rejected.vcf \
+  --WARN_ON_MISSING_CONTIG > liftover_YYYY-MM-DD.log &
+
+```
+
 ### Chromosome mapping files
 
 In our workflows, we adopt the numerical chromosome naming (NCBI/Ensembl style) that is 1, 2, ..., X, Y, MT without "chr" as a prefix. Therefore we will need to rename chromosomes in incoming VCFs if not conforming. We will need the `.fai` files and the `chr_rename.map` created while processing gnomAD.
