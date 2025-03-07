@@ -558,7 +558,7 @@ tabix alfa_nomultiallelic.vcf.gz
 5. Calculate `AF` as only the raw data are available in the `vcf`, compress and index the database.
 
 ```
-Rscript -e {
+Rscript -e '
   library(VariantAnnotation)
 
   # Input and output file paths
@@ -613,7 +613,7 @@ Rscript -e {
   # Compress & Index Output
   system(paste("bgzip", output_vcf))
   system(paste("tabix -p vcf", output_vcf, ".gz"))
-}
+'
 ```
 
 6. Liftover to `hg19`.
