@@ -616,7 +616,7 @@ Rscript -e '
 '
 ```
 
-6. Move the 'AN', 'AC' and 'AF' data from the genotype fields to the INFO field.
+6. Move the `AN`, `AC` and `AF` data from the `Genotype` fields to the `INFO` field.
 
 ```
 library(VariantAnnotation)
