@@ -563,7 +563,7 @@ Rscript -e '
 
   # Input and output file paths
   vcf_file <- "alfa_nomultiallelic.vcf.gz"
-  output_vcf <- "alfa.vcf"
+  output_vcf <- "alfa_geno.vcf"
 
   # Open the VCF as a Tabix file to read in chunks
   vcf_tabix <- TabixFile(vcf_file, yieldSize=100000)  # Read 1000 variants at a time
@@ -574,7 +574,7 @@ Rscript -e '
   geno(vcf_header)["AF",] <- af_format
 
   # Open VCF file for writing
-  vcf_writer <- vcf_writer <- file(output_vcf, "wb")
+  vcf_writer <- file(output_vcf, "wb")
 
   # Iterate through the VCF in chunks
   open(vcf_tabix)
@@ -595,7 +595,7 @@ Rscript -e '
       ac_variant <- as.numeric(ac_data[i, ])
       an_variant <- as.numeric(an_data[i, ])
 
-      af_variant <- ifelse(an_variant > 0, ac_variant / an_variant, NA)
+      af_variant <- ifelse(an_variant > 0, ac_variant / an_variant, 0)
       af_data[i, ] <- af_variant
     }
 
@@ -616,7 +616,107 @@ Rscript -e '
 '
 ```
 
-6. Liftover to `hg19`.
+6. Move the 'AN', 'AC' and 'AF' data from the genotype fields to the INFO field.
+
+```
+library(VariantAnnotation)
+
+# Input and output VCF paths
+input_vcf <- "alfa_geno.vcf.gz"
+output_vcf <- "alfa_malformed.vcf"
+
+# Open the VCF as a TabixFile for streaming
+vcf_tabix <- TabixFile(input_vcf, yieldSize=1000000)  # Read 1000 variants at a time
+open(vcf_tabix)
+
+# Read header separately (so we can modify it)
+vcf_header <- scanVcfHeader(input_vcf)
+
+# Open VCF file for writing
+vcf_writer <- file(output_vcf, "wb")
+
+# # Write header to output VCF
+# writeLines(as.character(vcf_header), out_con)
+
+# Process VCF in chunks
+param <- ScanVcfParam(info=NA, geno=c("AF", "AC", "AN"))  # Load only needed fields
+while (length(vcf_chunk <- readVcf(vcf_tabix, genome="hg38", param=param))) {
+  
+  # Get sample names
+  samples <- colnames(geno(vcf_chunk)$AF)
+  # info_columns <- as.vector(outer(toupper(samples), c("AF", "AC", "AN"), paste, sep="_"))
+  info_columns <- as.vector(outer(samples, c("AF", "AC", "AN"), paste, sep="_"))
+  n_rows <- nrow(vcf_chunk)
+  
+  # Create empty named list
+  info_list <- vector("list", length(info_columns))
+  names(info_list) <- info_columns
+  # Assign correct types
+  for (i in seq_along(info_columns)) {
+    field <- sub(".*_", "", info_columns[i])
+    if (field == "AF") {
+      info_list[[i]] <- rep(NA_real_, n_rows)
+    } else {
+      info_list[[i]] <- rep(NA_integer_, n_rows)
+    }
+  }
+  # Construct the DataFrame
+  chunk_info <- DataFrame(info_list)
+
+  for (field in c("AF", "AC", "AN")) {
+    if (!field %in% names(geno(vcf_chunk))) next
+    field_data <- geno(vcf_chunk)[[field]]  # matrix: [variants, samples]
+    
+    for (sample in samples) {
+      vals <- field_data[, sample]  # vector of length n_variants
+      chunk_info[[paste0(sample, "_", field)]] <- as.character(vals)
+    }
+  }
+  
+  info(vcf_chunk) <- chunk_info
+  geno(vcf_chunk) <- SimpleList()
+  
+  # Update header
+  geno(vcf_header) <- DataFrame()
+  vcfSamples(vcf_header) <- character(0)
+  # Create INFO fields for each sample
+  info_names <- paste0(rep(samples, times = 3), "_", rep(c("AF", "AC", "AN"), each = length(samples)))
+  info_number <- rep(1L, length(info_names))
+  info_type <- rep(c("Float", "Integer", "Integer"), each = length(samples))
+  info_description <- paste(
+    rep(c("Allele Frequency", "Allele Count", "Allele Number"), each = length(samples)),
+    "for sample",
+    rep(samples, times = 3)
+  )
+  
+  info_fields <- DataFrame(
+    Number = info_number,
+    Type = info_type,
+    Description = info_description,
+    row.names = info_names
+  )
+  info(vcf_header) <- info_fields
+  header(vcf_chunk) <- vcf_header  # Apply updated header
+  # Write chunk to output file
+  writeVcf(vcf_chunk, vcf_writer)
+}
+
+# Close connections
+close(vcf_tabix)
+close(vcf_writer)
+
+# Compress & Index Output
+system(paste("bgzip", output_vcf))
+system(paste0("tabix -p vcf ", output_vcf, ".gz"))
+```
+
+7. Manually fix a technical artifact left over from the genotype fields.
+
+```
+zcat alfa_malformed.vcf.gz | sed 's/\t\t\t\t\t\t\t\t\t\t\t//g' | bgzip -c > alfa.vcf.gz
+```
+
+8. Liftover to `hg19`.
 
 ```
 # Download and rename chromosomes in chain file
@@ -629,8 +729,17 @@ nohup java -jar -Xmx16348M $RESHOME/tools/picard-3.1.1/picard.jar LiftoverVcf \
   -O ../../hg19/alfa/alfa.vcf.gz \
   -R ../../hg19/fasta/hs37d5.fa \
   --REJECT ../../hg19/alfa/rejected.vcf \
-  --WARN_ON_MISSING_CONTIG > liftover_YYYY-MM-DD.log &
+  --WARN_ON_MISSING_CONTIG > liftover_<YYYY-MM-DD.log &
+```
 
+9. Remove unneeded files
+
+```
+rm freq.vcf
+rm alfa_unsorted_unheaded.vcf*
+rm alfa_nomultiallelic*
+rm alfa_geno*
+rm alfa_malformed*
 ```
 
 ### Chromosome mapping files
