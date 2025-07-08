@@ -22,7 +22,7 @@ sudo apt install apt-transport-https software-properties-common dirmngr \
 
 ## Docker
 
-The FGF-LIMS frontend runs on [appsmith](https://www.appsmith.com/) which runs
+The VESTA frontend runs on [appsmith](https://www.appsmith.com/) which runs
 with [Docker](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository).
 
 ```
