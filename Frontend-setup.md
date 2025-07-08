@@ -17,7 +17,7 @@ sudo apt update
 sudo apt upgrade
 sudo apt install apt-transport-https software-properties-common dirmngr \
     build-essential zlib1g-dev libdb-dev libcurl4-openssl-dev libssl-dev \
-    libxml2-dev apache2 libsodium-dev
+    libxml2-dev libsodium-dev
 ```
 
 ## Docker
