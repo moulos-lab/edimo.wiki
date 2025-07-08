@@ -19,16 +19,11 @@ Most tools are archived for backwards compatibility, apart from EDIMO library wh
 ### System packages
 
 ```
-sudo apt install openjdk-21-jdk
-```
-
-### EDIMO library
-
-We have developed a local library for various purposes of the EDIMO platform. It is hosted on GitHub. It should be the first tool to be installed.
-
-```
-mkdir $RESHOME/tools && cd $RESHOME/tools
-git clone https://github.com/moulos-lab/edimo.git
+sudo apt install apt-transport-https software-properties-common dirmngr \
+    build-essential zlib1g-dev libdb-dev libcurl4-openssl-dev libssl-dev \
+    libxml2-dev apache2 libsodium-dev libncurses-dev libbz2-dev liblzma-dev \
+    openjdk-21-jdk liblapack-dev libblas-dev gfortran libpng-dev libssl-dev \
+    libsasl2-dev
 ```
 
 ### External libraries
@@ -36,7 +31,7 @@ git clone https://github.com/moulos-lab/edimo.git
 **samtools**
 
 ```
-VERSION=1.19.2
+VERSION=1.22
 
 cd $RESHOME/tools
 wget https://github.com/samtools/samtools/releases/download/$VERSION/samtools-$VERSION.tar.bz2
@@ -50,7 +45,7 @@ cd ..
 **htslib**
 
 ```
-VERSION=1.19.1
+VERSION=1.22
 
 cd $RESHOME/tools
 wget https://github.com/samtools/htslib/releases/download/$VERSION/htslib-$VERSION.tar.bz2
@@ -64,7 +59,7 @@ cd ..
 **bcftools**
 
 ```
-VERSION=1.19
+VERSION=1.22
 
 cd $RESHOME/tools
 wget https://github.com/samtools/bcftools/releases/download/$VERSION/bcftools-$VERSION.tar.bz2
@@ -124,7 +119,29 @@ cd ../../
 
 ### R and Bioconductor packages
 
+R language, instructions [here](https://www.digitalocean.com/community/tutorials/how-to-install-r-on-ubuntu-22-04)
+
 R packages and also packages for APIs
+
+```
+install.packages("BiocManager")
+library(BiocManager)
+BiocManager::install()
+
+pkgs <- c("bcrypt","base64enc","emayili","glue","future","future.callr","httr",
+    "jose","jsonlite","liteq","logger","mongolite","parallel","plumber",
+    "promises","R.utils","wand","VariantAnnotation","callr")
+BiocManager::install(pkgs)
+```
+
+### EDIMO library
+
+We have developed a local library for various purposes of the EDIMO platform. It is hosted on GitHub. It should be the first tool to be installed.
+
+```
+mkdir $RESHOME/tools && cd $RESHOME/tools
+git clone https://github.com/moulos-lab/edimo.git
+```
 
 ## Annotation databases
 
