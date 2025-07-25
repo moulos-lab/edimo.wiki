@@ -63,11 +63,11 @@ Prior to enabling security in MongoDB we create root users for each database:
 
 ```bash
 sudo /usr/bin/mongod \
-  --port $USERB_PORT \
+  --port $USERDB_PORT \
   --dbpath $DBHOME/userdb \
   --pidfilepath /tmp/user.pid \
   --logpath /tmp/user.log \
-  --noauth --quiet
+  --noauth --quiet &
 ```
 
 Then create the main root user in the MongoDB shell:
@@ -92,10 +92,10 @@ And stop the instance:
 
 ```bash
 sudo /usr/bin/mongod \
-  --port $USERB_PORT \
+  --port $USERDB_PORT \
   --dbpath $DBHOME/userdb \
   --pidfilepath /tmp/user.pid \
-  --shutdown 
+  --shutdown
 ```
 
 Repeat for the background database by replacing `user` with `back` in 
