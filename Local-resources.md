@@ -241,6 +241,8 @@ wget https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz
 
 4. Process the downloaded dbSNP files to fix the chromosome naming issue mentioned above. This can be done with the script `replace_dbsnp_chrs.pl` found in this repository under `scripts`. Then the corrected file need to be sorted with `bcftools`, compressed with `bgzip` and indexed with `tabix`.
 
+The chromosome name mappings between RefSeq and NCBI style names can be created from [this](https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14/GCF_000001405.40_GRCh38.p14_assembly_report.txt) for hg38 and from [this](https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.25_GRCh37.p13/GCF_000001405.25_GRCh37.p13_assembly_report.txt) for hg19.
+
 For hg19:
 
 ```
@@ -269,10 +271,12 @@ For hg38:
 cd $RESHOME/genomes/hg19/dbsnp
 pigz -d GCF_000001405.40.gz
 
-perl $RESHOME/tools/edimo/scripts/replace_dbsnp_chrs.pl \
-  --map $RESHOME/tools/edimo/scripts/refseq2ucsc_chrs_hg38.txt \
-  --dbsnp GCF_000001405.40 \
-  --output dbSNP157_unsorted_unheaded.vcf
+nohup bash -c '
+  perl $RESHOME/tools/edimo/scripts/replace_dbsnp_chrs.pl \
+    --map $RESHOME/tools/edimo/scripts/refseq2ucsc_chrs_hg38.txt \
+    --dbsnp GCF_000001405.40 \
+    --output dbSNP157_unsorted_unheaded.vcf
+' > chr_fix.log &
 
 $RESHOME/tools/bcftools/bcftools reheader --fai ../fasta/hg38_no_alt_ensembl.fa.fai \
   dbSNP157_unsorted_unheaded.vcf > dbSNP157_unsorted.vcf
