@@ -132,7 +132,7 @@ BiocManager::install()
 
 pkgs <- c("bcrypt","base64enc","emayili","glue","future","future.callr","httr",
     "jose","jsonlite","liteq","logger","mongolite","parallel","plumber",
-    "promises","R.utils","wand","VariantAnnotation","callr")
+    "promises","R.utils","wand","VariantAnnotation","callr","countrycode")
 BiocManager::install(pkgs)
 ```
 
