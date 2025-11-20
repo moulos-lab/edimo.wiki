@@ -23,7 +23,7 @@ sudo apt install apt-transport-https software-properties-common dirmngr \
     build-essential zlib1g-dev libdb-dev libcurl4-openssl-dev libssl-dev \
     libxml2-dev apache2 libsodium-dev libncurses-dev libbz2-dev liblzma-dev \
     openjdk-21-jdk liblapack-dev libblas-dev gfortran libpng-dev libssl-dev \
-    libsasl2-dev pigz
+    libpng-dev libsasl2-dev pigz certbot python3-certbot-apache
 ```
 
 ### External libraries
@@ -130,9 +130,10 @@ install.packages("BiocManager")
 library(BiocManager)
 BiocManager::install()
 
-pkgs <- c("bcrypt","base64enc","emayili","glue","future","future.callr","httr",
-    "jose","jsonlite","liteq","logger","mongolite","parallel","plumber",
-    "promises","R.utils","wand","VariantAnnotation","callr","countrycode")
+pkgs <- c("bcrypt","base64enc","callr","countrycode","emayili","ensembldb",
+    "EnsDb.Hsapiens.v86","glue","future","future.callr","gtexr","httr","jose",
+    "jsonlite","liteq","logger","mongolite","parallel","plumber","promises",
+    "R.utils","rvest","wand","VariantAnnotation")
 BiocManager::install(pkgs)
 ```
 
@@ -144,6 +145,170 @@ We have developed a local library for various purposes of the EDIMO platform. It
 mkdir $RESHOME/tools && cd $RESHOME/tools
 git clone https://github.com/moulos-lab/edimo.git
 ```
+
+### Backend API setup and SSL
+
+Apart from hosting the MongoDB instance, the backend also performs the annotation process and serves as a REST endpoint for various functionalities. This is done through non-standard ports for security purposes. As, many firewalls restrict the access to not well-known ports, to ensure access, reverse proxying should be enabled, along with a few other Apache modules to allow proxying and HTTPS serve:
+
+```bash
+sudo a2enmod proxy
+sudo a2enmod proxy_http
+sudo a2enmod proxy_html
+sudo a2enmod headers
+sudo a2enmod ssl
+
+sudo systemctl restart apache2
+```
+
+Next, we setup reverse proxying in an apache virtual server, written in e.g.
+`/etc/apache2/sites-available/vestabacktmp.conf`:
+
+```apache
+<VirtualHost *:80>
+    ServerName annotation.edimo.gr
+    
+    ProxyPreserveHost On
+    ProxyPass / http://127.0.0.1:8383/
+    ProxyPassReverse / http://127.0.0.1:8383/
+</VirtualHost>
+```
+
+This serves as the basis where `certbot` will operate. Then, restart Apache:
+
+```bash
+sudo a2ensite vestaback.conf
+sudo systemctl reload apache2
+```
+
+We are now ready to create and deploy the Let's Encrypt certificate:
+
+```bash
+sudo certbot --apache -d vesta.edimo.gr
+```
+
+`certbot` makes changes in the `vhost` file above and creates a new one which
+is suitable for our setup. We deactivate the previous one and activate the new:
+
+```bash
+sudo a2dissite vestaback
+sudo a2ensite vestaback-le-ssl.conf
+```
+
+### Ensembl Variant Effect Predictor (VEP)
+
+Ensembl VEP is required for parts of the ACMG v4 guidelines implementation.
+
+#### Download VEP
+
+First time:
+
+```bash
+cd $RESHOME/tools
+git clone https://github.com/Ensembl/ensembl-vep.git
+cd ensembl-vep
+```
+
+or update:
+
+```bash
+ENSEMBL_VERSION=115
+cd ensembl-vep
+git pull
+git checkout release/${ENSEMBL_VERSION}
+```
+
+#### Perl packages
+
+Although `INSTALL.pl` automatically installs required packages, sometimes it is
+better to have fine-tuned control. Also, prior to installing all the Perl 
+packages, a local (temporary) and specific instance of Kent UCSC Genome Browser 
+tools must be installed. We follow the instructions [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_download.html#additional:~:text=README%20for%20details-,Bio%3A%3ADB%3A%3ABigFile,-In%20order%20for):
+
+0. Create working directory
+
+```bash
+mkdir -p $RESHOME/tools/kent_tmp && cd $RESHOME/tools/kent_tmp
+```
+
+1. Download and unpack the kent source tree
+
+```bash
+wget https://github.com/ucscGenomeBrowser/kent/archive/v335_base.tar.gz
+tar -xzf v335_base.tar.gz
+```
+
+2. Set up some environment variables; these are required only temporarily for 
+this installation process
+
+```bash
+sudo bash # Need to do as sudo because of later Perl installations
+
+export KENT_SRC=$PWD/kent-335_base/src
+export MACHTYPE=$(uname -m)
+export CFLAGS="-fPIC"
+export MYSQLINC=`mysql_config --include | sed -e 's/^-I//g'`
+export MYSQLLIBS=`mysql_config --libs`
+```
+
+3. Modify kent build parameters
+
+```bash
+cd $KENT_SRC/lib
+echo 'CFLAGS="-fPIC"' > ../inc/localEnvironment.mk
+```
+
+4. Build kent source
+
+```bash
+make clean && make
+cd ../jkOwnLib
+make clean && make
+cd $RESHOME/tools
+```
+
+5. Continue with Perl modules installation
+
+```bash
+sudo perl -MCPAN -e shell
+```
+
+Follow CPAN instructions and then within CPAN shell:
+
+```bash
+install Archive::Zip DBI Set::IntervalTree JSON PerlIO::gzip Bio::DB::BigFile
+force install DVEEDEN/DBD-mysql-4.050.tar.gz
+
+exit
+```
+
+and exit sudo mode:
+
+```bash
+exit
+```
+
+#### VEP
+
+We are now ready to install VEP:
+
+```bash
+cd $RESHOME/tools/ensembl-vep
+
+perl INSTALL.pl \
+  --AUTO acfp \
+  --SPECIES homo_sapiens,homo_sapiens_refseq,homo_sapiens_merged \
+  --ASSEMBLY GRCh38 \
+  --CACHEDIR /media/raid/resources/clinical/vep \
+  --PLUGINS AlphaMissense,CADD,Condel,FATHMM,GeneSplicer,HGVSIntronOffset,LOVD,LoF,MaxEntScan,NearestExonJB,NearestGene,PolyPhen_SIFT,PrimateAI,ProteinSeqs,REVEL,SpliceAI,SpliceRegion,SpliceVault,StructuralVariantOverlap,VARITY \
+  --NO_UPDATE
+```
+
+and finally, clean-up temporary Kent tools directory
+
+```bash
+sudo rm -r $RESHOME/tools/kent_tmp
+```
+
 
 ## Annotation databases
 
