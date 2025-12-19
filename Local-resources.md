@@ -119,6 +119,36 @@ cd ../../
 ln -s $RESHOME/tools/snpeff-$VERSION snpeff
 ```
 
+### Docker
+
+We follow [official docker instructions](https://docs.docker.com/engine/install/ubuntu/):
+
+```bash
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc podman-docker containerd runc | cut -f1)
+
+# Add Docker's official GPG key:
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add the repository to Apt sources:
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+
+```
+
 ### R and Bioconductor packages
 
 R language, instructions [here](https://www.digitalocean.com/community/tutorials/how-to-install-r-on-ubuntu-22-04)
@@ -133,7 +163,8 @@ BiocManager::install()
 pkgs <- c("bcrypt","base64enc","callr","countrycode","emayili","ensembldb",
     "EnsDb.Hsapiens.v86","glue","future","future.callr","gtexr","httr","jose",
     "jsonlite","liteq","logger","mongolite","parallel","plumber","promises",
-    "R.utils","rvest","wand","VariantAnnotation")
+    "R.utils","rvest","wand","VariantAnnotation",
+    "BSgenome.Hsapiens.NCBI.GRCh38")
 BiocManager::install(pkgs)
 ```
 
@@ -298,7 +329,7 @@ perl INSTALL.pl \
   --AUTO acfp \
   --SPECIES homo_sapiens,homo_sapiens_refseq,homo_sapiens_merged \
   --ASSEMBLY GRCh38 \
-  --CACHEDIR /media/raid/resources/clinical/vep \
+  --CACHEDIR $RESHOME/vep_cache \
   --PLUGINS AlphaMissense,CADD,Condel,FATHMM,GeneSplicer,HGVSIntronOffset,LOVD,LoF,MaxEntScan,NearestExonJB,NearestGene,PolyPhen_SIFT,PrimateAI,ProteinSeqs,REVEL,SpliceAI,SpliceRegion,SpliceVault,StructuralVariantOverlap,VARITY \
   --NO_UPDATE
 ```
@@ -309,6 +340,79 @@ and finally, clean-up temporary Kent tools directory
 sudo rm -r $RESHOME/tools/kent_tmp
 ```
 
+Some plugins require further setup:
+
+##### AlphaMissense
+
+```bash
+cd $RESHOME/vep_cache/Plugins
+mkdir AlphaMissense && cd AlphaMissense
+#wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_aa_substitutions.tsv.gz
+#wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_gene_hg19.tsv.gz
+#wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_gene_hg38.tsv.gz
+wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_hg19.tsv.gz
+wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_hg38.tsv.gz
+#wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_isoforms_aa_substitutions.tsv.gz
+#wget https://storage.googleapis.com/dm_alphamissense/AlphaMissense_isoforms_hg38.tsv.gz
+
+$RESHOME/tools/htslib/tabix -s 1 -b 2 -e 2 -f -S 1 AlphaMissense_hg38.tsv.gz
+$RESHOME/tools/htslib/tabix -s 1 -b 2 -e 2 -f -S 1 AlphaMissense_hg19.tsv.gz
+cd $RESHOME
+```
+
+Then, AlphaMissense must be run as follows:
+
+```bash
+vep \
+  ... \
+  --plugin AlphaMissense,$RESHOME/vep_cache/Plugins/AlphaMissense/AlphaMissense_hg{19,38}.tsv.gz
+```
+
+##### CADD
+
+```bash
+cd $RESHOME/vep_cache/Plugins
+mkdir CADD && cd CADD
+
+# hg38
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz -O whole_genome_SNVs.hg38.tsv.gz
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz.tbi -O whole_genome_SNVs.hg38.tsv.gz.tbi
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz -O gnomad.genomes.r4.0.indel.hg38.tsv.gz
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz.tbi -O gnomad.genomes.r4.0.indel.hg38.tsv.gz.tbi
+
+# hg19
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh37/whole_genome_SNVs.tsv.gz -O whole_genome_SNVs.hg19.tsv.gz
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh37/whole_genome_SNVs.tsv.gz.tbi -O whole_genome_SNVs.hg19.tsv.gz.tbi
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh37/gnomad.genomes-exomes.r4.0.indel.tsv.gz -O gnomad.genomes-exomes.r4.0.indel.hg19.tsv.gz
+wget https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh37/gnomad.genomes-exomes.r4.0.indel.tsv.gz.tbi -O gnomad.genomes-exomes.r4.0.indel.tsv.hg19.gz.tbi
+```
+
+Then, CADD must be run as follows:
+
+```bash
+vep \
+  ... \
+  --plugin CADD,snv=$RESHOME/vep_cache/Plugins/CADD/whole_genome_SNVs.hg{19,38}.tsv.gz
+```
+
+##### MaxEntScan
+
+```bash
+cd $RESHOME/vep_cache/Plugins
+wget http://hollywood.mit.edu/burgelab/maxent/download/fordownload.tar.gz
+tar -xvf fordownload.tar.gz
+mv fordownload MaxEntScan
+rm fordownload.tar.gz
+cd $RESHOME
+```
+
+Then, MaxEntScan must be run as follows:
+
+```bash
+vep \
+  ... \
+  --plugin MaxEntScan,$RESHOME/vep_cache/Plugins/MaxEntScan
+```
 
 ## Annotation databases
 
@@ -528,7 +632,6 @@ $RESHOME/tools/htslib/tabix -s 1 -b 2 -e 2 dbNSFP_4.9a.txt.gz
 ```
 
 Note: the script `dbNSFP_sort.pl` by P. Cingolani requires a lot of RAM as the whole dbNSFP file is read into memory... Consider implementing [this](https://gist.github.com/sirselim/dcaad07523c90b46c1c0685efbc5d04e) solution in the future.
-
 
 ### gnomAD
 
@@ -962,4 +1065,21 @@ cp $RESHOME/genomes/hg19/fasta/hs37d5_ensembl.fa.fai ./
 cp $RESHOME/genomes/hg38/fasta/hg38_no_alt_ensembl.fa.fai ./
 cp $RESHOME/genomes/hg38/gnomad/chr_rename.map ./
 echo "chrM MT" >> chr_rename.map
+```
+
+### Ensembl required local databases for ACMG
+
+Required R packages have been installed previously. We need to build an Ensembl
+local database for transcript mathcing.
+
+```bash
+#Build ensembldb for 115 (or any version we have locally)
+mkdir -p $RESHOME/tmp/ensdb_dir && cd $RESHOME/tmp/ensdb_dir
+docker run -v /ensdb_dir:/. jorainer/ensdb_docker:release_115 homo_sapiens
+
+# Takes a while... After finishing
+mkdir -p $RESHOME/genomes/hg38/ensembl
+mv EnsDb.Hsapiens.v115.sqlite $RESHOME/genomes/hg38/ensembl/
+cd ../../
+rm -r $RESHOME/tmp/ensdb_dir
 ```
