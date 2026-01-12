@@ -270,6 +270,7 @@ custom application embedding.
     SSLProxyVerify none
     SSLProxyCheckPeerCN off
     SSLProxyCheckPeerName off
+    #SSLProxyCheckPeerExpire off
 
     # Proxy rules
     ProxyPass        "/app/" "https://127.0.0.1:8443/app/"
