@@ -244,3 +244,142 @@ db.createUser({
     }]
 })
 ```
+
+## Instances as system services
+
+To avoid manual restart of MongoDB and better system integration while in
+production level, it is recommened to configure the user and backend database
+instances as system services (`systemd`). The instructions below outline this
+process.
+
+### Create service files
+
+For user database:
+
+```bash
+sudo nano /etc/systemd/system/mongodb-userdb.service
+```
+
+And then, paste the following:
+
+```ini
+[Unit]
+Description=MongoDB Database Server (UserDB)
+Documentation=https://docs.mongodb.org/manual
+After=network.target
+
+[Service]
+Type=simple
+User=mongodb
+Group=mongodb
+ExecStart=/usr/bin/mongod --config $DBHOME/config/mongod_userdb.conf
+ExecStop=/usr/bin/mongod --config $DBHOME/config/mongod_userdb.conf --shutdown
+PIDFile=$DBHOME/config/mongod_userdb.pid
+
+# Security
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=$DBHOME
+
+# Resource management
+LimitFSIZE=infinity
+LimitCPU=infinity
+LimitAS=infinity
+LimitNOFILE=64000
+LimitNPROC=64000
+
+# Restart settings
+Restart=always
+RestartSec=10
+StartLimitInterval=90
+StartLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+For backend database:
+
+```bash
+sudo nano /etc/systemd/system/mongodb-backdb.service
+```
+
+And then, paste the following:
+
+```ini
+[Unit]
+Description=MongoDB Database Server (BackDB)
+Documentation=https://docs.mongodb.org/manual
+After=network.target
+
+[Service]
+Type=simple
+User=mongodb
+Group=mongodb
+ExecStart=/usr/bin/mongod --config $DBHOME/config/mongod_backdb.conf
+ExecStop=/usr/bin/mongod --config $DBHOME/config/mongod_backdb.conf --shutdown
+PIDFile=$DBHOME/config/mongod_backdb.pid
+
+# Security
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=$DBHOME
+
+# Resource management
+LimitFSIZE=infinity
+LimitCPU=infinity
+LimitAS=infinity
+LimitNOFILE=64000
+LimitNPROC=64000
+
+# Restart settings
+Restart=always
+RestartSec=10
+StartLimitInterval=90
+StartLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### Manage forking in config files
+
+Edit each of the `$DBHOME/config/mongod_userdb.conf` and `$DBHOME/config/mongod_backdb.conf`
+and add `fork: false` under `processManagement`:
+
+```yaml
+processManagement:
+  ...
+  fork: false
+```
+
+### Reload systemd and start services
+
+First kill any MongoDB instances running, otherwise we will have conflicts:
+
+```bash
+sudo /usr/bin/mongod --config $DBHOME/config/mongod_userdb.conf --shutdown
+sudo /usr/bin/mongod --config $DBHOME/config/mongod_backdb.conf --shutdown
+```
+
+change the ownership of database files (owned by root if started manually):
+
+```bash
+sudo chown -R mongodb:mongodb $DBHOME/userdb
+sudo chown -R mongodb:mongodb $DBHOME/backdb
+```
+
+and restart as system services:
+
+```bash
+# Reload systemd to recognize new services
+sudo systemctl daemon-reload
+
+# Start the services
+sudo systemctl start mongodb-userdb
+sudo systemctl start mongodb-backdb
+
+# Enable services to start on boot
+sudo systemctl enable mongodb-userdb
+sudo systemctl enable mongodb-backdb
+```
