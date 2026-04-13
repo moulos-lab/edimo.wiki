@@ -31,7 +31,7 @@ sudo apt install apt-transport-https software-properties-common dirmngr \
 **samtools**
 
 ```
-VERSION=1.22
+VERSION=1.23.1
 
 cd $RESHOME/tools
 wget https://github.com/samtools/samtools/releases/download/$VERSION/samtools-$VERSION.tar.bz2
@@ -46,7 +46,7 @@ ln -s $RESHOME/tools/samtools-$VERSION samtools
 **htslib**
 
 ```
-VERSION=1.22
+VERSION=1.23.1
 
 cd $RESHOME/tools
 wget https://github.com/samtools/htslib/releases/download/$VERSION/htslib-$VERSION.tar.bz2
@@ -61,7 +61,7 @@ ln -s $RESHOME/tools/htslib-$VERSION htslib
 **bcftools**
 
 ```
-VERSION=1.22
+VERSION=1.23.1
 
 cd $RESHOME/tools
 wget https://github.com/samtools/bcftools/releases/download/$VERSION/bcftools-$VERSION.tar.bz2
@@ -100,10 +100,10 @@ cd ../../
 **SnpEff and SnpSift**
 
 ```
-VERSION=5.2f
+VERSION=5.4c
 
 cd $RESHOME/tools
-wget https://snpeff.blob.core.windows.net/versions/snpEff_latest_core.zip
+wget https://snpeff-public.s3.amazonaws.com/versions/snpEff_latest_core.zip
 unzip snpEff_latest_core.zip
 mv snpEff snpeff-$VERSION
 rm snpEff_latest_core.zip
