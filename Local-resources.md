@@ -861,10 +861,10 @@ perl ../../../tools/edimo/scripts/replace_dbsnp_chrs.pl \
 4. Update the chromosome names in the header to `ensembl` format. Also, the population names need to be converted from the `SAMXXXXXXX` accession IDs as detailed [here](https://www.ncbi.nlm.nih.gov/snp/docs/gsr/data_inclusion/#population). They are provided in a `popnames.txt` in the order they appear in the `vcf` file. If the order is unknown, it can be found in the last line of the header by running `bcftools view -h freq.vcf.gz`. Split multiallelic sites using `bcftools norm`, and remove variants with no `REF` value. Sort and index the file.
 
 ```
-bcftools reheader --fai ../fasta/hg38_no_alt_ensembl.fa.fai alfa_unsorted_unheaded.vcf -Ou | \
-bcftools reheader -s popnames.txt - -Ou | \
-bcftools norm -m - -c x --fasta-ref ../fasta/hg38_no_alt_ensembl.fa - -Ou | \
-bcftools sort - -Oz 9 -o alfa_nomultiallelic.vcf.gz
+bcftools reheader --fai ../fasta/hg38_no_alt_ensembl.fa.fai alfa_unsorted_unheaded.vcf | \
+bcftools reheader -s popnames.txt - | \
+bcftools norm -m - -c x --fasta-ref ../fasta/hg38_no_alt_ensembl.fa - | \
+bcftools sort - -o alfa_nomultiallelic.vcf.gz
 tabix alfa_nomultiallelic.vcf.gz
 ```
 
